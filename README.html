@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transportation Helper - วางแผนการเดินทางจากโรงเรียน</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt / Noto Sans Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Thai"', '"Prompt"', 'sans-serif'],
+                        display: ['"Prompt"', '"Noto Sans Thai"', 'sans-serif'],
+                    },
+                    colors: {
+                        brandDark: '#1c1926',
+                        brandDarkHover: '#2b2638',
+                        brandPill: '#2c2738',
+                        cardGray: '#f4f4f6',
+                        badgeCheapest: '#0b6e4f',
+                        badgeFastest: '#b54708',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', 'Prompt', sans-serif;
+            background-color: #ffffff;
+            color: #1c1926;
+        }
+        /* Hide number input spinners */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Smooth transitions */
+        .time-bar-fill {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header Section -->
+    <header class="bg-[#1c1926] text-white py-8 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-5xl mx-auto">
+            <p class="text-sm text-gray-300 mb-1">หน้าหลัก</p>
+            <h1 class="text-3xl sm:text-4xl font-bold font-display tracking-tight mb-4">Transportation Helper</h1>
+            <div class="inline-flex items-center px-4 py-1.5 rounded-full bg-[#2c2738] text-gray-100 text-sm sm:text-base font-medium border border-white/10">
+                จุดเริ่มต้น: โรงเรียน
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+        <!-- Control Panel Card -->
+        <section class="bg-[#f4f4f6] rounded-3xl p-5 sm:p-7 shadow-sm border border-gray-200/60">
+            <!-- Top Row: 3 Columns -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 mb-5">
+                
+                <!-- Destination (Searchable Dropdown) -->
+                <div class="md:col-span-6 relative" id="destinationDropdownWrapper">
+                    <label for="destinationInput" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">จุดหมาย</label>
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="destinationInput" 
+                            class="w-full bg-white text-[#1c1926] font-medium rounded-xl px-4 py-3 pr-10 border border-gray-200/80 focus:outline-none focus:ring-2 focus:ring-[#1c1926]/20 focus:border-[#1c1926] transition"
+                            placeholder="ค้นหาหรือเลือกจุดหมาย..."
+                            autocomplete="off"
+                            value="สวนสาธารณะ"
+                        >
+                        <button type="button" id="dropdownToggleBtn" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-[#1c1926]">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1.5">มี 5 จุดหมาย: ดูรายการเมื่อกด</p>
+
+                    <!-- Dropdown Menu -->
+                    <div id="destinationMenu" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden max-h-60 overflow-y-auto">
+                        <!-- Options injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Budget Input -->
+                <div class="md:col-span-3">
+                    <label for="budgetInput" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">งบประมาณ (บาท)</label>
+                    <input 
+                        type="number" 
+                        id="budgetInput" 
+                        min="0" 
+                        step="1"
+                        value="50"
+                        class="w-full bg-white text-[#1c1926] font-medium rounded-xl px-4 py-3 border border-gray-200/80 focus:outline-none focus:ring-2 focus:ring-[#1c1926]/20 focus:border-[#1c1926] transition"
+                    >
+                </div>
+
+                <!-- Passenger Counter -->
+                <div class="md:col-span-3">
+                    <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">จำนวนคน</label>
+                    <div class="flex items-center justify-between bg-white rounded-xl px-4 py-2.5 border border-gray-200/80 h-[48px]">
+                        <span id="passengerDisplay" class="font-medium text-[#1c1926]">2 คน</span>
+                        <div class="flex items-center gap-1">
+                            <button type="button" id="decreasePassengers" aria-label="ลดจำนวนคน" class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition text-lg font-medium select-none">−</button>
+                            <button type="button" id="increasePassengers" aria-label="เพิ่มจำนวนคน" class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition text-lg font-medium select-none">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Row: Trip Type Segmented Control -->
+            <div class="mb-6">
+                <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-2">รูปแบบการเดินทาง</label>
+                <div class="inline-flex bg-[#e5e5ea] p-1 rounded-full w-full sm:w-auto sm:min-w-[340px]">
+                    <button 
+                        type="button" 
+                        data-trip="1" 
+                        id="tripOneWay"
+                        class="trip-btn flex-1 py-2 px-6 rounded-full text-sm font-medium transition-all duration-200 text-gray-600 hover:text-[#1c1926]"
+                    >
+                        เที่ยวเดียว
+                    </button>
+                    <button 
+                        type="button" 
+                        data-trip="2" 
+                        id="tripRoundTrip"
+                        class="trip-btn flex-1 py-2 px-6 rounded-full text-sm font-medium transition-all duration-200 bg-white text-[#1c1926] shadow-sm"
+                    >
+                        ไป-กลับ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
+                <button 
+                    type="button" 
+                    id="calculateBtn"
+                    class="sm:col-span-8 bg-[#1c1926] hover:bg-[#2b2638] active:scale-[0.99] text-white font-medium py-3.5 px-6 rounded-2xl transition shadow-sm"
+                >
+                    เปรียบเทียบและคำนวณ
+                </button>
+                <div class="sm:col-span-4 flex gap-2">
+                    <button 
+                        type="button" 
+                        id="filterBudgetBtn"
+                        class="flex-1 bg-white hover:bg-gray-50 active:scale-[0.99] text-[#1c1926] font-medium py-3.5 px-4 rounded-2xl border border-gray-200/80 transition shadow-sm"
+                    >
+                        กรองตามงบ
+                    </button>
+                    <button 
+                        type="button" 
+                        id="showAllBtn"
+                        class="hidden flex-1 bg-white hover:bg-gray-50 active:scale-[0.99] text-[#1c1926] font-medium py-3.5 px-4 rounded-2xl border border-[#1c1926] transition shadow-sm"
+                    >
+                        แสดงทั้งหมด
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Transport Comparison Cards Grid -->
+        <section id="cardsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Cards injected via JS -->
+        </section>
+
+        <!-- Empty Filter State Notice (Hidden by default) -->
+        <div id="emptyStateNotice" class="hidden bg-[#f4f4f6] rounded-3xl p-8 text-center border border-gray-200/60">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-orange-100 text-[#b54708] flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-semibold text-[#1c1926] mb-1">ไม่มีวิธีเดินทางที่อยู่ในงบประมาณ</h3>
+            <p class="text-sm text-gray-600 mb-5">ยอดรวมทุกวิธีเดินทางเกินงบที่คุณกำหนดไว้ (<span id="emptyBudgetValue">0</span> บาท) ลองเพิ่มงบประมาณ ลดจำนวนคน หรือเปลี่ยนเป็นรูปแบบเที่ยวเดียว</p>
+            <button type="button" id="emptyStateShowAllBtn" class="bg-[#1c1926] hover:bg-[#2b2638] text-white text-sm font-medium py-2.5 px-6 rounded-full transition shadow-sm">
+                แสดงทั้งหมด
+            </button>
+        </div>
+
+        <!-- Summary Table Card -->
+        <section id="summarySection" class="bg-[#f4f4f6] rounded-3xl p-5 sm:p-7 border border-gray-200/60 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[480px]">
+                    <thead>
+                        <tr class="border-b border-gray-300/70 text-xs sm:text-sm text-gray-500">
+                            <th class="pb-3 font-medium">วิธีเดินทาง</th>
+                            <th class="pb-3 font-medium">ราคา/คน/เที่ยว</th>
+                            <th class="pb-3 font-medium">รวมทั้งหมด</th>
+                            <th class="pb-3 font-medium">สถานะเทียบกับงบ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="summaryTableBody" class="divide-y divide-gray-200/80 text-sm sm:text-base">
+                        <!-- Rows injected via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- Data ---
+        const DESTINATIONS_DATA = [
+            {
+                name: 'สวนสาธารณะ',
+                modes: [
+                    { id: 'bus', name: 'รถเมล์', price: 15, time: 30 },
+                    { id: 'train', name: 'รถไฟฟ้า', price: 30, time: 12 },
+                    { id: 'taxi', name: 'แท็กซี่', price: 65, time: 18 },
+                ]
+            },
+            {
+                name: 'ห้างสรรพสินค้า',
+                modes: [
+                    { id: 'bus', name: 'รถเมล์', price: 20, time: 40 },
+                    { id: 'train', name: 'รถไฟฟ้า', price: 35, time: 25 },
+                    { id: 'taxi', name: 'แท็กซี่', price: 100, time: 15 },
+                ]
+            },
+            {
+                name: 'สนามกีฬา',
+                modes: [
+                    { id: 'bus', name: 'รถเมล์', price: 25, time: 26 },
+                    { id: 'train', name: 'รถไฟฟ้า', price: 18, time: 20 },
+                    { id: 'taxi', name: 'แท็กซี่', price: 85, time: 14 },
+                ]
+            },
+            {
+                name: 'ห้องสมุด',
+                modes: [
+                    { id: 'bus', name: 'รถเมล์', price: 12, time: 20 },
+                    { id: 'train', name: 'รถไฟฟ้า', price: 28, time: 15 },
+                    { id: 'taxi', name: 'แท็กซี่', price: 55, time: 10 },
+                ]
+            },
+            {
+                name: 'ตลาด',
+                modes: [
+                    { id: 'bus', name: 'รถเมล์', price: 10, time: 18 },
+                    { id: 'train', name: 'รถไฟฟ้า', price: 24, time: 22 },
+                    { id: 'taxi', name: 'แท็กซี่', price: 50, time: 12 },
+                ]
+            }
+        ];
+
+        // --- App State ---
+        const state = {
+            selectedDestination: 'สวนสาธารณะ',
+            budget: 50,
+            passengers: 2,
+            tripMultiplier: 2, // 1 = เที่ยวเดียว, 2 = ไป-กลับ
+            filterByBudget: false
+        };
+
+        // --- DOM Elements ---
+        const destinationInput = document.getElementById('destinationInput');
+        const dropdownToggleBtn = document.getElementById('dropdownToggleBtn');
+        const destinationMenu = document.getElementById('destinationMenu');
+        const dropdownWrapper = document.getElementById('destinationDropdownWrapper');
+
+        const budgetInput = document.getElementById('budgetInput');
+        const passengerDisplay = document.getElementById('passengerDisplay');
+        const decreasePassengersBtn = document.getElementById('decreasePassengers');
+        const increasePassengersBtn = document.getElementById('increasePassengers');
+
+        const tripOneWayBtn = document.getElementById('tripOneWay');
+        const tripRoundTripBtn = document.getElementById('tripRoundTrip');
+
+        const calculateBtn = document.getElementById('calculateBtn');
+        const filterBudgetBtn = document.getElementById('filterBudgetBtn');
+        const showAllBtn = document.getElementById('showAllBtn');
+        const emptyStateShowAllBtn = document.getElementById('emptyStateShowAllBtn');
+
+        const cardsContainer = document.getElementById('cardsContainer');
+        const summaryTableBody = document.getElementById('summaryTableBody');
+        const summarySection = document.getElementById('summarySection');
+        const emptyStateNotice = document.getElementById('emptyStateNotice');
+
+        // --- Dropdown Logic ---
+        function renderDropdownOptions(filterText = '') {
+            const query = filterText.trim().toLowerCase();
+            const filtered = DESTINATIONS_DATA.filter(d => d.name.toLowerCase().includes(query));
+
+            if (filtered.length === 0) {
+                destinationMenu.innerHTML = `<div class="px-4 py-3 text-sm text-gray-500">ไม่พบจุดหมายที่ค้นหา</div>`;
+                return;
+            }
+
+            destinationMenu.innerHTML = filtered.map(dest => {
+                const isSelected = dest.name === state.selectedDestination;
+                return `
+                    <button 
+                        type="button" 
+                        data-name="${dest.name}"
+                        class="w-full text-left px-4 py-2.5 text-sm sm:text-base transition flex items-center justify-between ${isSelected ? 'bg-[#f4f4f6] font-semibold text-[#1c1926]' : 'text-gray-700 hover:bg-gray-50'}"
+                    >
+                        <span>${dest.name}</span>
+                        ${isSelected ? '<span class="text-xs text-[#0b6e4f] font-medium">เลือกอยู่</span>' : ''}
+                    </button>
+                `;
+            }).join('');
+
+            // Attach click events to items
+            destinationMenu.querySelectorAll('button[data-name]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const name = btn.getAttribute('data-name');
+                    state.selectedDestination = name;
+                    destinationInput.value = name;
+                    closeDropdown();
+                    renderResults();
+                });
+            });
+        }
+
+        function openDropdown() {
+            renderDropdownOptions('');
+            destinationMenu.classList.remove('hidden');
+        }
+
+        function closeDropdown() {
+            destinationMenu.classList.add('hidden');
+            // Restore selected destination if input is empty or invalid
+            const exists = DESTINATIONS_DATA.some(d => d.name === destinationInput.value.trim());
+            if (!exists) {
+                destinationInput.value = state.selectedDestination;
+            }
+        }
+
+        destinationInput.addEventListener('focus', () => {
+            openDropdown();
+        });
+
+        destinationInput.addEventListener('input', (e) => {
+            renderDropdownOptions(e.target.value);
+            destinationMenu.classList.remove('hidden');
+        });
+
+        dropdownToggleBtn.addEventListener('click', () => {
+            if (destinationMenu.classList.contains('hidden')) {
+                destinationInput.focus();
+                openDropdown();
+            } else {
+                closeDropdown();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!dropdownWrapper.contains(e.target)) {
+                closeDropdown();
+            }
+        });
+
+        // --- Passenger Counter ---
+        function updatePassengerDisplay() {
+            passengerDisplay.textContent = `${state.passengers} คน`;
+        }
+
+        decreasePassengersBtn.addEventListener('click', () => {
+            if (state.passengers > 1) {
+                state.passengers -= 1;
+                updatePassengerDisplay();
+            }
+        });
+
+        increasePassengersBtn.addEventListener('click', () => {
+            state.passengers += 1;
+            updatePassengerDisplay();
+        });
+
+        // --- Trip Type Toggle ---
+        function updateTripButtons() {
+            if (state.tripMultiplier === 1) {
+                tripOneWayBtn.className = 'trip-btn flex-1 py-2 px-6 rounded-full text-sm font-medium transition-all duration-200 bg-white text-[#1c1926] shadow-sm';
+                tripRoundTripBtn.className = 'trip-btn flex-1 py-2 px-6 rounded-full text-sm font-medium transition-all duration-200 text-gray-600 hover:text-[#1c1926]';
+            } else {
+                tripRoundTripBtn.className = 'trip-btn flex-1 py-2 px-6 rounded-full text-sm font-medium transition-all duration-200 bg-white text-[#1c1926] shadow-sm';
+                tripOneWayBtn.className = 'trip-btn flex-1 py-2 px-6 rounded-full text-sm font-medium transition-all duration-200 text-gray-600 hover:text-[#1c1926]';
+            }
+        }
+
+        tripOneWayBtn.addEventListener('click', () => {
+            state.tripMultiplier = 1;
+            updateTripButtons();
+        });
+
+        tripRoundTripBtn.addEventListener('click', () => {
+            state.tripMultiplier = 2;
+            updateTripButtons();
+        });
+
+        // --- Budget Sync ---
+        function readBudgetInput() {
+            const val = parseFloat(budgetInput.value);
+            state.budget = isNaN(val) || val < 0 ? 0 : val;
+        }
+
+        // --- Action Buttons ---
+        calculateBtn.addEventListener('click', () => {
+            readBudgetInput();
+            renderResults();
+        });
+
+        filterBudgetBtn.addEventListener('click', () => {
+            readBudgetInput();
+            state.filterByBudget = true;
+            updateFilterButtons();
+            renderResults();
+        });
+
+        function resetFilter() {
+            state.filterByBudget = false;
+            updateFilterButtons();
+            renderResults();
+        }
+
+        showAllBtn.addEventListener('click', resetFilter);
+        emptyStateShowAllBtn.addEventListener('click', resetFilter);
+
+        function updateFilterButtons() {
+            if (state.filterByBudget) {
+                filterBudgetBtn.classList.add('hidden');
+                showAllBtn.classList.remove('hidden');
+            } else {
+                filterBudgetBtn.classList.remove('hidden');
+                showAllBtn.classList.add('hidden');
+            }
+        }
+
+        // --- Render Cards & Table ---
+        function renderResults() {
+            const destinationObj = DESTINATIONS_DATA.find(d => d.name === state.selectedDestination) || DESTINATIONS_DATA[0];
+            const modes = destinationObj.modes;
+
+            // Find min price, min time, max time for badges & bar proportions
+            const minPrice = Math.min(...modes.map(m => m.price));
+            const minTime = Math.min(...modes.map(m => m.time));
+            const maxTime = Math.max(...modes.map(m => m.time));
+
+            // Calculate totals & assign badges (supports ties for both cheapest and fastest)
+            const computed = modes.map(mode => {
+                const total = mode.price * state.passengers * state.tripMultiplier;
+                const diff = state.budget - total; // >= 0 means within budget
+                return {
+                    ...mode,
+                    total,
+                    diff,
+                    withinBudget: total <= state.budget,
+                    isCheapest: mode.price === minPrice,
+                    isFastest: mode.time === minTime,
+                    timePercent: maxTime > 0 ? Math.max(12, Math.round((mode.time / maxTime) * 100)) : 50
+                };
+            });
+
+            // Apply filter if enabled
+            const visibleModes = state.filterByBudget
+                ? computed.filter(m => m.withinBudget)
+                : computed;
+
+            // Toggle empty state notice in cards area and show clear message inside summary table area
+            if (visibleModes.length === 0) {
+                cardsContainer.classList.add('hidden');
+                summarySection.classList.remove('hidden');
+                emptyStateNotice.classList.remove('hidden');
+                const emptyBudgetEl = document.getElementById('emptyBudgetValue');
+                if (emptyBudgetEl) emptyBudgetEl.textContent = state.budget.toLocaleString();
+
+                summaryTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="py-8 text-center">
+                            <p class="text-[#b54708] font-medium mb-3">ไม่มีวิธีเดินทางที่อยู่ในงบประมาณ ${state.budget.toLocaleString()} บาท</p>
+                            <button type="button" id="tableEmptyShowAllBtn" class="bg-[#1c1926] hover:bg-[#2b2638] text-white text-sm font-medium py-2 px-5 rounded-full transition">
+                                แสดงทั้งหมด
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                const tableResetBtn = document.getElementById('tableEmptyShowAllBtn');
+                if (tableResetBtn) tableResetBtn.addEventListener('click', resetFilter);
+                return;
+            } else {
+                cardsContainer.classList.remove('hidden');
+                summarySection.classList.remove('hidden');
+                emptyStateNotice.classList.add('hidden');
+            }
+
+            // Render Cards
+            cardsContainer.innerHTML = visibleModes.map(item => {
+                const badges = [];
+                if (item.isCheapest) {
+                    badges.push(`<span class="inline-block px-3.5 py-1 rounded-full text-xs font-medium bg-[#0b6e4f] text-white">ถูกที่สุด</span>`);
+                }
+                if (item.isFastest) {
+                    badges.push(`<span class="inline-block px-3.5 py-1 rounded-full text-xs font-medium bg-[#b54708] text-white">เร็วที่สุด</span>`);
+                }
+
+                // Scale visual bar width relative to maxTime (100% max inside gray-bordered track)
+                const barWidthPercent = item.timePercent;
+
+                return `
+                    <article class="bg-[#f4f4f6] rounded-3xl p-6 flex flex-col justify-between border border-gray-200/60 shadow-sm">
+                        <div>
+                            <div class="min-h-[28px] flex flex-wrap gap-2 mb-3">
+                                ${badges.join('')}
+                            </div>
+                            <h2 class="text-xl font-semibold text-[#1c1926] mb-3">${item.name}</h2>
+                            
+                            <p class="text-xs text-gray-500 mb-0.5">ค่าโดยสาร/คน/เที่ยว</p>
+                            <p class="text-4xl font-bold font-display text-[#1c1926] mb-5">฿${item.price.toLocaleString()}</p>
+                            
+                            <p class="text-xs text-gray-500 mb-0.5">เวลาเดินทาง (โดยประมาณ)</p>
+                            <p class="text-2xl font-semibold text-[#1c1926] mb-4">${item.time} นาที</p>
+                        </div>
+                        
+                        <div class="w-full h-3 rounded-full overflow-hidden bg-white border border-gray-400">
+                            <div class="h-full bg-sky-500 rounded-full time-bar-fill" style="width: ${barWidthPercent}%"></div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // Render Summary Table
+            summaryTableBody.innerHTML = visibleModes.map(item => {
+                let statusHtml = '';
+                if (item.diff > 0) {
+                    statusHtml = `<span class="text-[#0b6e4f] font-medium">อยู่ในงบ (เหลือ ${item.diff.toLocaleString()} บาท)</span>`;
+                } else if (item.diff === 0) {
+                    statusHtml = `<span class="text-[#0b6e4f] font-medium">พอดีงบ</span>`;
+                } else {
+                    const over = Math.abs(item.diff);
+                    statusHtml = `<span class="text-[#b54708] font-medium">เกินงบ ${over.toLocaleString()} บาท</span>`;
+                }
+
+                return `
+                    <tr>
+                        <td class="py-4 font-semibold text-[#1c1926]">${item.name}</td>
+                        <td class="py-4 text-[#1c1926]">฿${item.price.toLocaleString()}</td>
+                        <td class="py-4 font-semibold text-[#1c1926]">฿${item.total.toLocaleString()}</td>
+                        <td class="py-4">${statusHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            updatePassengerDisplay();
+            updateTripButtons();
+            renderResults();
+        });
+    </script>
+</body>
+</html>
